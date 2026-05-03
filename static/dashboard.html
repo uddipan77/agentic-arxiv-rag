@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>arXiv RAG Dashboard</title>
+  <style>
+    :root {
+      --bg: #121414;
+      --panel: #1d2020;
+      --panel-2: #252929;
+      --panel-3: #303636;
+      --text: #f3f5f3;
+      --muted: #aeb8b3;
+      --line: #3b4240;
+      --teal: #78d6c6;
+      --green: #8bd17c;
+      --amber: #e3bd68;
+      --red: #e07166;
+      --focus: #d8e9e4;
+      --shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 20px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 18px 28px 14px;
+      background: rgba(18, 20, 20, 0.96);
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 10px 24px var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 220px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--teal);
+      border-radius: 8px;
+      color: var(--teal);
+      font-weight: 900;
+    }
+
+    .nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .nav button,
+    .link-button,
+    .small-button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .nav button.active,
+    .nav button:hover,
+    .link-button:hover,
+    .small-button:hover {
+      background: var(--panel-2);
+      color: var(--text);
+      border-color: var(--line);
+    }
+
+    .nav button.active {
+      color: var(--teal);
+      border-bottom-color: var(--teal);
+    }
+
+    .main {
+      width: min(1840px, calc(100vw - 40px));
+      margin: 0 auto;
+      padding: 24px 0 52px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .hero-chat {
+      min-height: calc(100vh - 120px);
+      display: grid;
+      align-content: start;
+      gap: 24px;
+      padding: 34px 0;
+    }
+
+    .question-shell {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 20px 40px var(--shadow);
+    }
+
+    .question-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .question-input {
+      width: 100%;
+      min-height: 74px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #303636;
+      color: var(--text);
+      padding: 22px 24px;
+      font-size: clamp(30px, 2.8vw, 52px);
+      line-height: 1.25;
+      outline: none;
+    }
+
+    .question-input:focus,
+    .search-input:focus,
+    .control-input:focus,
+    select:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(120, 214, 198, 0.18);
+    }
+
+    .ask-button {
+      min-width: 128px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--teal);
+      color: #10201d;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 24px;
+    }
+
+    .ask-button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .source-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .source-scope {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel-3);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-weight: 650;
+    }
+
+    .pill.teal { color: #10201d; background: var(--teal); border-color: var(--teal); }
+    .pill.green { color: #102010; background: var(--green); border-color: var(--green); }
+    .pill.amber { color: #241a08; background: var(--amber); border-color: var(--amber); }
+    .pill.red { color: #230e0b; background: var(--red); border-color: var(--red); }
+
+    .layout-two {
+      display: grid;
+      grid-template-columns: minmax(560px, 1.35fr) minmax(430px, 0.85fr) minmax(360px, 0.65fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 18px 38px var(--shadow);
+    }
+
+    .card-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .card-title {
+      font-size: 26px;
+      font-weight: 800;
+    }
+
+    .card-body { padding: 18px 20px; }
+
+    .endpoint-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .endpoint-card {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 14px;
+      cursor: pointer;
+      min-height: 148px;
+    }
+
+    .endpoint-card.active {
+      border-color: var(--teal);
+      box-shadow: inset 0 0 0 1px var(--teal);
+    }
+
+    .endpoint-card strong {
+      display: block;
+      font-size: 23px;
+      margin-bottom: 8px;
+    }
+
+    .endpoint-card span {
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .field label {
+      display: block;
+      color: var(--muted);
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    .control-input,
+    select,
+    .search-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 11px 12px;
+      outline: none;
+    }
+
+    .answer {
+      min-height: 430px;
+      white-space: pre-wrap;
+      font-size: 24px;
+      line-height: 1.65;
+    }
+
+    .answer.loading::after {
+      content: "Generating...";
+      color: var(--muted);
+    }
+
+    .meta-line {
+      color: var(--muted);
+      margin-top: 10px;
+      font-size: 17px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 32px;
+      color: var(--teal);
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .source-tools {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .source-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .source-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+      padding: 16px 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .source-row:nth-child(even) {
+      background: var(--panel-2);
+    }
+
+    .source-main h3 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+
+    .source-meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .source-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .primary-action {
+      border: 1px solid var(--teal);
+      background: var(--teal);
+      color: #10201d;
+      border-radius: 8px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .secondary-action {
+      border: 1px solid var(--line);
+      background: var(--panel-3);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+
+    .secondary-action:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .links-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .service-link {
+      display: block;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .service-link strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--teal);
+    }
+
+    .service-link span {
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 10px;
+      max-height: 640px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .history-item {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 13px;
+      cursor: pointer;
+    }
+
+    .history-item:hover {
+      border-color: var(--teal);
+    }
+
+    .history-item strong {
+      display: block;
+      font-size: 18px;
+      line-height: 1.3;
+      margin-bottom: 8px;
+    }
+
+    .history-item p {
+      color: var(--muted);
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .operation-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .code {
+      background: #0d0f0f;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      color: var(--focus);
+      overflow-x: auto;
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: 15px;
+    }
+
+    .notice {
+      border-left: 4px solid var(--amber);
+      background: rgba(227, 189, 104, 0.08);
+      padding: 12px 14px;
+      color: var(--focus);
+      border-radius: 0 8px 8px 0;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 1100px) {
+      .layout-two,
+      .operation-grid {
+        grid-template-columns: 1fr;
+      }
+      .endpoint-grid,
+      .stats-grid,
+      .links-grid,
+      .controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .question-row,
+      .source-tools,
+      .source-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      body { font-size: 18px; }
+      .main { width: min(100vw - 24px, 1840px); }
+      .topbar { padding: 14px; }
+      .brand { min-width: 0; }
+      .endpoint-grid,
+      .stats-grid,
+      .links-grid,
+      .controls {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">R</div>
+        <div>
+          <div>arXiv RAG</div>
+          <div class="meta-line" id="healthText">Checking services...</div>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Primary">
+        <button data-tab="chat" class="active">Chat</button>
+        <button data-tab="sources">Sources</button>
+        <button data-tab="operations">Operations</button>
+        <button data-tab="links">Links</button>
+      </nav>
+    </header>
+
+    <main class="main">
+      <section id="chat" class="tab-panel active">
+        <div class="hero-chat">
+          <div class="question-shell">
+            <div class="question-row">
+              <textarea id="questionInput" class="question-input" placeholder="Ask a question about indexed arXiv papers"></textarea>
+              <button id="askButton" class="ask-button">Ask</button>
+            </div>
+            <div class="source-toolbar">
+              <div class="source-scope">
+                <span id="sourceScopePill" class="pill teal">All OpenSearch sources</span>
+                <button id="editSourcesButton" class="small-button">Edit sources</button>
+                <button id="clearSourcesButton" class="small-button">Clear</button>
+              </div>
+              <div class="source-scope">
+                <span class="pill" id="endpointPill">/stream</span>
+                <span class="pill" id="chunkPill">top_k 3</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="layout-two">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Answer</div>
+                <div class="meta-line" id="answerMeta">Ready</div>
+              </div>
+              <div class="card-body">
+                <div id="answerOutput" class="answer">Select sources if needed, choose an endpoint, then ask.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Endpoint And Retrieval</div>
+              </div>
+              <div class="card-body">
+                <div class="endpoint-grid" id="endpointGrid">
+                  <div class="endpoint-card active" data-endpoint="stream">
+                    <strong>/stream</strong>
+                    <span>Best for chat UI. Streams tokens as Ollama generates.</span>
+                  </div>
+                  <div class="endpoint-card" data-endpoint="ask">
+                    <strong>/ask</strong>
+                    <span>Simple JSON response. Waits for the full answer.</span>
+                  </div>
+                  <div class="endpoint-card" data-endpoint="agentic">
+                    <strong>/ask-agentic</strong>
+                    <span>Slower agent flow: guardrail, retrieval, grading, rewrite, answer.</span>
+                  </div>
+                </div>
+
+                <div class="controls">
+                  <div class="field">
+                    <label for="topKInput">Chunks</label>
+                    <input id="topKInput" class="control-input" type="number" min="1" max="10" value="3" />
+                  </div>
+                  <div class="field">
+                    <label for="hybridSelect">Search</label>
+                    <select id="hybridSelect">
+                      <option value="true">Hybrid BM25 + vector</option>
+                      <option value="false">BM25 only</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="modelSelect">Model</label>
+                    <select id="modelSelect">
+                      <option>llama3.2:1b</option>
+                      <option>llama3.2:3b</option>
+                      <option>llama3.1:8b</option>
+                      <option>qwen2.5:7b</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="categoryInput">Categories</label>
+                    <input id="categoryInput" class="control-input" placeholder="cs.AI, cs.LG" />
+                  </div>
+                </div>
+                <div class="notice" id="endpointNotice">Source selection is applied to /ask and /stream. Agentic mode currently searches all indexed sources.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Chat History</div>
+                <button id="clearHistoryButton" class="secondary-action">Clear</button>
+              </div>
+              <div class="card-body">
+                <div id="historyList" class="history-list"></div>
+                <div class="notice">History is saved in this browser. It is not sent back into future RAG prompts.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="sources" class="tab-panel">
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Sources</div>
+            <button id="refreshSourcesButton" class="primary-action">Refresh</button>
+          </div>
+          <div class="card-body">
+            <div class="source-tools">
+              <input id="sourceSearch" class="search-input" placeholder="Search source name, arXiv ID, status" />
+              <button class="small-button active-filter" data-source-filter="all">All</button>
+              <button class="small-button" data-source-filter="chunked">Chunked</button>
+              <button class="small-button" data-source-filter="postgres">PostgreSQL only</button>
+            </div>
+            <div id="sourceList" class="source-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="operations" class="tab-panel">
+        <div class="operation-grid">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Airflow Ingestion</div>
+            </div>
+            <div class="card-body">
+              <div id="airflowStatus" class="answer" style="min-height: 0;"></div>
+              <div class="controls" style="grid-template-columns: 1fr auto; margin-top: 16px;">
+                <div class="field">
+                  <label for="targetDateInput">Target paper date, optional</label>
+                  <input id="targetDateInput" class="control-input" type="date" />
+                </div>
+                <div class="field">
+                  <label>&nbsp;</label>
+                  <button id="triggerIngestionButton" class="primary-action">Trigger DAG</button>
+                </div>
+              </div>
+              <div class="notice">If target date is set, the DAG is triggered with logical date = target date + 1 day, because this DAG fetches execution date minus one day.</div>
+              <div id="triggerResult" class="meta-line"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">PostgreSQL</div>
+            </div>
+            <div class="card-body">
+              <p>PostgreSQL is not a browser UI in this compose file. Use this command locally:</p>
+              <pre class="code">docker compose exec -T postgres psql -U rag_user -d rag_db</pre>
+              <p>Host connection:</p>
+              <pre class="code">localhost:5434
+database: rag_db
+user: rag_user
+password: rag_password</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="links" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Service Links</div>
+            <button id="refreshLinksButton" class="primary-action">Refresh</button>
+          </div>
+          <div class="card-body">
+            <div id="linksGrid" class="links-grid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API = "/api/v1";
+    const state = {
+      status: null,
+      selectedSources: new Set(),
+      sourceFilter: "all",
+      endpoint: "stream",
+      history: JSON.parse(localStorage.getItem("rag_dashboard_history") || "[]"),
+      running: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function setActiveTab(tabName) {
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === tabName);
+      });
+      document.querySelectorAll(".nav button").forEach((button) => {
+        button.classList.toggle("active", button.dataset.tab === tabName);
+      });
+    }
+
+    function formatDate(value) {
+      if (!value) return "unknown";
+      try {
+        return new Date(value).toLocaleString();
+      } catch {
+        return value;
+      }
+    }
+
+    function allPapers() {
+      if (!state.status) return [];
+      const chunked = state.status.chunked_papers.map((paper) => ({ ...paper, storage: "chunked" }));
+      const postgres = state.status.postgres_only_papers.map((paper) => ({ ...paper, storage: "postgres" }));
+      return [...chunked, ...postgres];
+    }
+
+    function selectedSourceArray() {
+      return [...state.selectedSources];
+    }
+
+    function updateSourceScope() {
+      const selected = selectedSourceArray();
+      const pill = $("sourceScopePill");
+      if (selected.length === 0) {
+        pill.textContent = "All OpenSearch sources";
+        pill.className = "pill teal";
+      } else if (selected.length === 1) {
+        pill.textContent = `Source: ${selected[0]}`;
+        pill.className = "pill green";
+      } else {
+        pill.textContent = `${selected.length} selected sources`;
+        pill.className = "pill green";
+      }
+      $("endpointPill").textContent = state.endpoint === "agentic" ? "/ask-agentic" : `/${state.endpoint}`;
+      $("chunkPill").textContent = `top_k ${$("topKInput").value}`;
+    }
+
+    function saveHistory() {
+      localStorage.setItem("rag_dashboard_history", JSON.stringify(state.history.slice(0, 50)));
+    }
+
+    function addHistoryItem(query, answer, metadata) {
+      const item = {
+        id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        query,
+        answer,
+        endpoint: state.endpoint === "agentic" ? "/ask-agentic" : `/${state.endpoint}`,
+        sources: selectedSourceArray(),
+        createdAt: new Date().toISOString(),
+        metadata: metadata || null,
+      };
+      state.history = [item, ...state.history].slice(0, 50);
+      saveHistory();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = $("historyList");
+      if (!list) return;
+      if (!state.history.length) {
+        list.innerHTML = `<div class="notice">No chat history yet.</div>`;
+        return;
+      }
+      list.innerHTML = state.history.map((item) => `
+        <article class="history-item" data-history-id="${escapeHtml(item.id)}">
+          <strong>${escapeHtml(item.query)}</strong>
+          <p>${escapeHtml(item.endpoint)} · ${formatDate(item.createdAt)}</p>
+          <p>${escapeHtml((item.answer || "").slice(0, 150))}${item.answer && item.answer.length > 150 ? "..." : ""}</p>
+        </article>
+      `).join("");
+    }
+
+    async function loadStatus() {
+      const response = await fetch(`${API}/status/papers`);
+      if (!response.ok) throw new Error(`Status failed: ${response.status}`);
+      state.status = await response.json();
+      $("healthText").textContent = "API healthy";
+      renderStats();
+      renderSources();
+      renderLinks();
+      renderAirflow();
+      updateSourceScope();
+    }
+
+    function renderStats() {
+      const summary = state.status?.summary;
+      if (!summary) return;
+      const stats = [
+        ["PostgreSQL papers", summary.postgres_papers],
+        ["Parsed text", summary.postgres_papers_with_text],
+        ["Chunked papers", summary.opensearch_chunked_papers],
+        ["OpenSearch chunks", summary.opensearch_chunks],
+        ["PostgreSQL only", summary.postgres_only_papers],
+        ["Processed PDFs", summary.postgres_processed_papers]
+      ];
+      $("statsGrid").innerHTML = stats.map(([label, value]) => `
+        <div class="stat"><strong>${value}</strong><span>${label}</span></div>
+      `).join("");
+    }
+
+    function renderSources() {
+      const query = $("sourceSearch").value.trim().toLowerCase();
+      const papers = allPapers().filter((paper) => {
+        const matchesFilter = state.sourceFilter === "all" || paper.storage === state.sourceFilter;
+        const haystack = `${paper.arxiv_id} ${paper.title} ${paper.storage}`.toLowerCase();
+        return matchesFilter && (!query || haystack.includes(query));
+      });
+
+      $("sourceList").innerHTML = papers.map((paper) => {
+        const chunked = paper.storage === "chunked";
+        const selected = state.selectedSources.has(paper.arxiv_id);
+        const statusPill = chunked
+          ? `<span class="pill green">${paper.chunk_count} chunks</span>`
+          : `<span class="pill amber">PostgreSQL only</span>`;
+        const parsedPill = paper.pdf_processed
+          ? `<span class="pill green">PDF parsed</span>`
+          : `<span class="pill">metadata only</span>`;
+        return `
+          <article class="source-row">
+            <div class="source-main">
+              <h3>${escapeHtml(paper.title)}</h3>
+              <div class="source-meta">
+                <span class="pill">${escapeHtml(paper.arxiv_id)}</span>
+                ${statusPill}
+                ${parsedPill}
+                <span class="pill">${formatDate(paper.published_date)}</span>
+                <span class="pill">${paper.text_chars.toLocaleString()} chars</span>
+              </div>
+            </div>
+            <div class="source-actions">
+              <button class="secondary-action" data-select-source="${escapeHtml(paper.arxiv_id)}">${selected ? "Unselect" : "Select"}</button>
+              <button class="primary-action" data-query-source="${escapeHtml(paper.arxiv_id)}" ${chunked ? "" : "disabled"}>Query</button>
+              <a class="secondary-action" href="${escapeHtml(paper.pdf_url)}" target="_blank" rel="noreferrer">Open PDF</a>
+            </div>
+          </article>
+        `;
+      }).join("") || `<div class="notice">No sources match the current filter.</div>`;
+    }
+
+    function renderLinks() {
+      const links = state.status?.links || {};
+      const entries = [
+        ["Dashboard", links.dashboard, "This UI"],
+        ["FastAPI Docs", links.api_docs, "Interactive API explorer"],
+        ["Airflow", links.airflow, "DAGs and task logs"],
+        ["OpenSearch Dashboards", links.opensearch_dashboards, "Index UI"],
+        ["OpenSearch API", links.opensearch, "Raw search engine API"],
+        ["Langfuse", links.langfuse, "Traces and observations"],
+        ["Gradio", links.gradio, "Original simple UI"],
+        ["PostgreSQL", `postgres://${links.postgres}`, "Use psql or a DB client"]
+      ];
+      $("linksGrid").innerHTML = entries.map(([label, href, description]) => {
+        const browserLink = href && !href.startsWith("postgres://");
+        return browserLink
+          ? `<a class="service-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer"><strong>${label}</strong><span>${escapeHtml(description)}<br>${escapeHtml(href)}</span></a>`
+          : `<div class="service-link"><strong>${label}</strong><span>${escapeHtml(description)}<br>${escapeHtml(href)}</span></div>`;
+      }).join("");
+    }
+
+    function renderAirflow() {
+      const airflow = state.status?.airflow;
+      if (!airflow) {
+        $("airflowStatus").textContent = "Airflow DAG metadata not found.";
+        return;
+      }
+      $("airflowStatus").innerHTML = `
+        <div class="source-meta">
+          <span class="pill ${airflow.is_paused ? "red" : "green"}">${airflow.is_paused ? "paused" : "active"}</span>
+          <span class="pill">${escapeHtml(airflow.dag_id)}</span>
+          <span class="pill">${escapeHtml(airflow.schedule)}</span>
+        </div>
+        <p><strong>Next DAG run:</strong> ${formatDate(airflow.next_dagrun)}</p>
+        <p><strong>Next scheduled creation:</strong> ${formatDate(airflow.next_run_create_after)}</p>
+      `;
+    }
+
+    function buildPayload() {
+      const categories = $("categoryInput").value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const selected = selectedSourceArray();
+      return {
+        query: $("questionInput").value.trim(),
+        top_k: Number($("topKInput").value || 3),
+        use_hybrid: $("hybridSelect").value === "true",
+        model: $("modelSelect").value,
+        categories: categories.length ? categories : null,
+        source_arxiv_ids: selected.length && state.endpoint !== "agentic" ? selected : null
+      };
+    }
+
+    async function ask() {
+      const payload = buildPayload();
+      if (!payload.query) {
+        $("answerOutput").textContent = "Enter a question first.";
+        return;
+      }
+
+      state.running = true;
+      $("askButton").disabled = true;
+      $("answerOutput").textContent = "";
+      $("answerOutput").classList.add("loading");
+      $("answerMeta").textContent = "Running";
+      let finalText = "";
+
+      try {
+        if (state.endpoint === "stream") {
+          finalText = await askStream(payload);
+        } else if (state.endpoint === "ask") {
+          finalText = await askJson(payload, `${API}/ask`);
+        } else {
+          if (selectedSourceArray().length) {
+            $("answerOutput").textContent = "Agentic mode currently searches all indexed sources. Use /ask or /stream for source-bound chat.\n\n";
+          }
+          finalText = await askJson(payload, `${API}/ask-agentic`, true);
+        }
+        if (finalText) {
+          addHistoryItem(payload.query, finalText, {
+            top_k: payload.top_k,
+            use_hybrid: payload.use_hybrid,
+            model: payload.model,
+          });
+        }
+      } catch (error) {
+        $("answerOutput").textContent = `Error: ${error.message}`;
+      } finally {
+        state.running = false;
+        $("askButton").disabled = false;
+        $("answerOutput").classList.remove("loading");
+        $("answerMeta").textContent = "Complete";
+      }
+    }
+
+    async function askJson(payload, url, append = false) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`${response.status}: ${text}`);
+      }
+      const data = await response.json();
+      const details = [
+        "",
+        "Search Info:",
+        `- Endpoint: ${state.endpoint === "agentic" ? "/ask-agentic" : "/ask"}`,
+        `- Chunks used: ${data.chunks_used ?? "unknown"}`,
+        `- Sources: ${(data.sources || []).length}`
+      ];
+      if (data.reasoning_steps) {
+        details.push("", "Reasoning:", ...data.reasoning_steps.map((step) => `- ${step}`));
+      }
+      const finalText = `${append ? $("answerOutput").textContent : ""}${data.answer || "No answer returned."}\n\n${details.join("\n")}`;
+      $("answerOutput").textContent = finalText;
+      return finalText;
+    }
+
+    async function askStream(payload) {
+      const response = await fetch(`${API}/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "text/plain" },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok || !response.body) {
+        const text = await response.text();
+        throw new Error(`${response.status}: ${text}`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let answer = "";
+      let metadata = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const data = JSON.parse(line.slice(6));
+          if (data.error) throw new Error(data.error);
+          if (data.sources) {
+            metadata = data;
+            continue;
+          }
+          if (data.chunk) {
+            answer += data.chunk;
+            $("answerOutput").textContent = formatAnswer(answer, metadata);
+          }
+          if (data.done) {
+            answer = data.answer || answer;
+            $("answerOutput").textContent = formatAnswer(answer, metadata);
+          }
+        }
+      }
+      return $("answerOutput").textContent;
+    }
+
+    function formatAnswer(answer, metadata) {
+      if (!metadata) return answer;
+      const sourceLines = (metadata.sources || []).slice(0, 5).map((source, index) => `- ${index + 1}. ${source}`);
+      return `${answer}\n\nSearch Info:\n- Endpoint: /stream\n- Mode: ${metadata.search_mode}\n- Chunks used: ${metadata.chunks_used}\n- Sources: ${(metadata.sources || []).length}\n${sourceLines.join("\n")}`;
+    }
+
+    async function triggerIngestion() {
+      $("triggerResult").textContent = "Triggering DAG...";
+      const targetDate = $("targetDateInput").value || null;
+      const response = await fetch(`${API}/status/ingestion/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target_date: targetDate })
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        $("triggerResult").textContent = `Failed: ${text}`;
+        return;
+      }
+      const data = JSON.parse(text);
+      $("triggerResult").textContent = `Triggered ${data.run_id} at logical date ${data.logical_date}`;
+      await loadStatus();
+    }
+
+    document.querySelectorAll(".nav button").forEach((button) => {
+      button.addEventListener("click", () => setActiveTab(button.dataset.tab));
+    });
+
+    document.querySelectorAll(".endpoint-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        state.endpoint = card.dataset.endpoint;
+        document.querySelectorAll(".endpoint-card").forEach((item) => item.classList.toggle("active", item === card));
+        updateSourceScope();
+      });
+    });
+
+    document.querySelectorAll("[data-source-filter]").forEach((button) => {
+      button.addEventListener("click", () => {
+        state.sourceFilter = button.dataset.sourceFilter;
+        document.querySelectorAll("[data-source-filter]").forEach((item) => item.classList.toggle("active-filter", item === button));
+        renderSources();
+      });
+    });
+
+    $("sourceList").addEventListener("click", (event) => {
+      const selectButton = event.target.closest("[data-select-source]");
+      const queryButton = event.target.closest("[data-query-source]");
+      if (selectButton) {
+        const id = selectButton.dataset.selectSource;
+        if (state.selectedSources.has(id)) state.selectedSources.delete(id);
+        else state.selectedSources.add(id);
+        updateSourceScope();
+        renderSources();
+      }
+      if (queryButton && !queryButton.disabled) {
+        const id = queryButton.dataset.querySource;
+        state.selectedSources = new Set([id]);
+        updateSourceScope();
+        setActiveTab("chat");
+        $("questionInput").placeholder = `Ask about ${id}`;
+        $("questionInput").focus();
+      }
+    });
+
+    $("historyList").addEventListener("click", (event) => {
+      const item = event.target.closest("[data-history-id]");
+      if (!item) return;
+      const historyItem = state.history.find((entry) => entry.id === item.dataset.historyId);
+      if (!historyItem) return;
+      $("questionInput").value = historyItem.query;
+      $("answerOutput").textContent = historyItem.answer;
+      $("answerMeta").textContent = `Loaded ${formatDate(historyItem.createdAt)}`;
+    });
+
+    $("editSourcesButton").addEventListener("click", () => setActiveTab("sources"));
+    $("clearSourcesButton").addEventListener("click", () => {
+      state.selectedSources.clear();
+      updateSourceScope();
+      renderSources();
+    });
+    $("clearHistoryButton").addEventListener("click", () => {
+      state.history = [];
+      saveHistory();
+      renderHistory();
+    });
+    $("askButton").addEventListener("click", ask);
+    $("questionInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) ask();
+    });
+    $("topKInput").addEventListener("input", updateSourceScope);
+    $("sourceSearch").addEventListener("input", renderSources);
+    $("refreshSourcesButton").addEventListener("click", loadStatus);
+    $("refreshLinksButton").addEventListener("click", loadStatus);
+    $("triggerIngestionButton").addEventListener("click", triggerIngestion);
+
+    renderHistory();
+
+    loadStatus().catch((error) => {
+      $("healthText").textContent = "API status unavailable";
+      $("answerOutput").textContent = error.message;
+    });
+  </script>
+</body>
+</html>
